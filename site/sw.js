@@ -1,6 +1,6 @@
 // Offline shell. The deploy workflow replaces __VERSION__, which makes each release a new cache.
 const CACHE = 'daybook-__VERSION__';
-const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icons/icon-192.png', 'icons/apple-touch-icon.png', 'icons/favicon-48.png', 'fonts/inter-latin-opsz-normal.woff2', 'fonts/inter-latin-ext-opsz-normal.woff2'];
+const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icons/bell-192.png', 'icons/bell-apple-180.png', 'icons/bell-48.png', 'fonts/inter-latin-opsz-normal.woff2', 'fonts/inter-latin-ext-opsz-normal.woff2'];
 
 self.addEventListener('install', (e) => {
   // 'reload' skips the browser's HTTP cache, so a release never mixes old and new files.
