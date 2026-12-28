@@ -28,6 +28,8 @@ jobs:
           cache: npm
       - run: npm ci --ignore-scripts
       - run: npm run build
+      - name: Stop here if any script does not parse
+        run: for f in site/*.js; do node --check "$f" || exit 1; done
       - name: Stamp the version, so installed apps see each release
         run: sed -i "s/__VERSION__/${GITHUB_SHA::7}/g" site/sw.js site/app.js
       - uses: actions/configure-pages@v6
