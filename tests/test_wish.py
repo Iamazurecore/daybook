@@ -60,6 +60,9 @@ async def main():
         path = await (await d.value).path(); await g.click('#save'); c2 = await b.new_context(viewport={'width': 402, 'height': 874}, color_scheme='dark', device_scale_factor=2); h = await c2.new_page(); h.on('pageerror', lambda e: errors.append(str(e))); await h.goto(url + '#wish'); await h.set_input_files('#file', path); await expect(h.locator('.wcard img[src]')).to_have_count(1); await h.screenshot(path=T.SHOTS / 'w-phone.png'); await h.click('.wmain >> text=Sofa'); await h.wait_for_timeout(350); await h.screenshot(path=T.SHOTS / 'w-phone-form.png'); await h.click('.wdoc >> text=Sofa quote.pdf'); await expect(h.locator('.page')).to_have_count(12); await h.goto(url + '#groceries'); await h.reload(); await h.screenshot(path=T.SHOTS / 'g-phone.png', full_page=True); await c2.close(); ok('backup carries photos and documents')
         await g.evaluate('navigator.serviceWorker.ready'); await c.set_offline(True); await g.goto(url + '#wish'); await g.reload(); await g.click('.wmain >> text=Sofa'); await g.click('.wdoc >> text=Sofa quote.pdf'); await expect(g.locator('.page')).to_have_count(12); await g.click('[data-a=wclose]'); await g.click('[data-a=cancel]'); await c.set_offline(False); ok('works offline')
 
+        for w, ht in ((1180, 820), (874, 402)):
+            await g.set_viewport_size({'width': w, 'height': ht}); await g.goto(url + '#groceries'); await g.evaluate('scrollTo(0,1e6)'); await wait(100); q = await g.evaluate("[scrollY,document.getElementById('side').getBoundingClientRect().top]"); assert q[0] > 50 and abs(q[1]) < 1, q
+        ok('sidebar stays put on long pages')
         for w, ht in SIZES:
             await g.set_viewport_size({'width': w, 'height': ht})
             for v in ('today', 'groceries', 'wish', 'more', 'calendar'):
