@@ -1,7 +1,7 @@
 // Offline shell. The deploy workflow replaces __VERSION__, which makes each release a new cache.
 const CACHE = 'daybook-__VERSION__';
 const VOICE = 'daybook-voice'; // the speech model, kept across releases
-const SHELL = ['./', 'index.html', 'app.js', 'notes.js', 'manifest.webmanifest', 'icons/bell-192.png', 'icons/bell-apple-180.png', 'icons/bell-48.png', 'fonts/inter-latin-opsz-normal.woff2', 'fonts/inter-latin-ext-opsz-normal.woff2', 'vendor/editor.js', 'vendor/fonts.css',
+const SHELL = ['./', 'index.html', 'app.js', 'notes.js', 'dictate.js', 'dictate-mic.js', 'manifest.webmanifest', 'icons/bell-192.png', 'icons/bell-apple-180.png', 'icons/bell-48.png', 'fonts/inter-latin-opsz-normal.woff2', 'fonts/inter-latin-ext-opsz-normal.woff2', 'vendor/editor.js', 'vendor/fonts.css',
   ...['lora', 'source-serif-4', 'nunito-sans', 'jetbrains-mono', 'atkinson-hyperlegible-next'].flatMap((f) => ['latin', 'latin-ext'].flatMap((s) => ['normal', 'italic'].map((i) => `vendor/${f}-${s}-wght-${i}.woff2`)))];
 
 self.addEventListener('install', (e) => {
