@@ -14,6 +14,11 @@ await build({
 });
 await cp(at(ort + 'dist/ort-wasm-simd-threaded.mjs'), at('site/voice/ort.mjs'));
 await cp(at(ort + 'dist/ort-wasm-simd-threaded.wasm'), at('site/voice/ort.wasm'));
+const pdf = 'node_modules/pdfjs-dist/';
+for (const f of ['pdf.min.mjs', 'pdf.worker.min.mjs']) await cp(at(pdf + 'legacy/build/' + f), at('site/vendor/pdf/' + f));
+await cp(at(pdf + 'standard_fonts'), at('site/vendor/pdf/fonts'), { recursive: true });
+await cp(at(pdf + 'cmaps'), at('site/vendor/pdf/cmaps'), { recursive: true });
+await cp(at(pdf + 'wasm'), at('site/vendor/pdf/wasm'), { recursive: true, filter: (p) => !p.includes('quickjs') });
 let css = '';
 for (const f of ['lora', 'source-serif-4', 'nunito-sans', 'jetbrains-mono', 'atkinson-hyperlegible-next']) for (const s of ['index', 'wght-italic']) {
   const dir = `node_modules/@fontsource-variable/${f}/`;
@@ -27,7 +32,7 @@ for (const f of ['lora', 'source-serif-4', 'nunito-sans', 'jetbrains-mono', 'atk
 await writeFile(at('site/vendor/fonts.css'), css);
 // Licence texts for everything that ships
 let out = '';
-for (const p of ['@tiptap/core', 'prosemirror-model', 'perfect-freehand', '@huggingface/transformers', 'onnxruntime-web', '@fontsource-variable/lora', '@fontsource-variable/source-serif-4', '@fontsource-variable/nunito-sans', '@fontsource-variable/jetbrains-mono', '@fontsource-variable/atkinson-hyperlegible-next']) {
+for (const p of ['@tiptap/core', 'prosemirror-model', 'perfect-freehand', 'pdfjs-dist', '@huggingface/transformers', 'onnxruntime-web', '@fontsource-variable/lora', '@fontsource-variable/source-serif-4', '@fontsource-variable/nunito-sans', '@fontsource-variable/jetbrains-mono', '@fontsource-variable/atkinson-hyperlegible-next']) {
   const j = JSON.parse(await readFile(at(`node_modules/${p}/package.json`)));
   let t = ''; for (const n of ['LICENSE', 'LICENSE.md', 'LICENSE.txt']) t ||= await readFile(at(`node_modules/${p}/${n}`), 'utf8').catch(() => '');
   out += `${p} ${j.version} (${j.license})\n\n${t}\n\n${'-'.repeat(70)}\n\n`;

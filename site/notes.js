@@ -327,7 +327,7 @@ const newFolder=f=>ask('New folder','','Name',v=>{if(!v)return;if(v===TRASH)retu
 function close(){endDictation(true);dirty=false;editor?.destroy();editor=null;cur=null;isNew=false;dirty=false;pen.active=null;pop();history.replaceState(null,'','#notes');route()}
 // Removes drawings and recordings that no note uses any more, and notes deleted over 30 days ago
 async function sweep(old=DAY){all('notes').filter(n=>n.trash&&Date.now()-n.trash>30*DAY).forEach(n=>write('del','notes/'+n.id));
-  const used=new Set(),walk=d=>{if(d?.attrs?.id)used.add(d.attrs.id);d?.content?.forEach(walk)};all('notes').forEach(n=>walk(n.doc));if(editor)walk(editor.getJSON());
+  const used=new Set(),walk=d=>{if(d?.attrs?.id)used.add(d.attrs.id);d?.content?.forEach(walk)};all('notes').forEach(n=>walk(n.doc));if(editor)walk(editor.getJSON());app.usedFiles().forEach(id=>used.add(id));
   for(const[k,at]of await files.list())if(!used.has(k.split('/')[1])&&Date.now()-(at||0)>old&&rec?.id!==k.split('/')[1])await files.del(k)}
 
 sec.addEventListener('mousedown',e=>{if(e.target.closest('#ntools,#npop,#nundo,#nredo')&&!e.target.closest('input'))e.preventDefault()}); // keeps the selection and the keyboard
