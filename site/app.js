@@ -125,6 +125,7 @@ const FORMS={
  day:{t:e=>near(e.id),f:e=>[['label','Day label, such as Office day','text'],...(e.f.label?[['every','Every '+DL[wd(e.id)],'sw']]:[]),['note','Notes','area']],ok:()=>1,save:e=>{const l=e.f.label.trim(),w=wd(e.id),c=conf();write('up','days/'+e.id,{date:e.id,note:e.f.note.trim(),label:e.f.every?'':l});if((c.labels?.[w]||'')!==(e.f.every?l:'')&&(e.f.every||e.f.was))write('up','meta/settings',{labels:{[w]:e.f.every?l:''}})}},
  meal:{t:e=>near(e.id),f:()=>MEAL.map(([k,n])=>[k,n,'text']),ok:()=>1,save:e=>write('up','days/'+e.id,{date:e.id,meals:Object.fromEntries(MEAL.map(([k])=>[k,(e.f[k]||'').trim()]))})},
  groc:{c:'groc',n:'item',f:()=>[['title','Item','text'],['qty','Quantity','text'],['note','Note','area'],['cat','Category','cat']],ok:f=>f.title.trim(),save:e=>{const t=e.f.title.trim(),b={title:t,qty:e.f.qty.trim(),note:(e.f.note||'').trim(),cat:e.f.cat||''};if(b.cat&&b.cat!==guess(t))learn(t,b.cat);e.id?write('up','groc/'+e.id,b):write('set','groc/'+uid(),{...b,got:false,at:Date.now()})}},
+ word:{t:()=>'Name or word',f:()=>[['title','Write this, such as Gideon','text'],['heard','When it hears (optional)','text']],ok:f=>f.title.trim(),save:e=>{const f=e.done,t=e.f.title.trim(),h=e.f.heard.trim();setTimeout(()=>f(t,h))}},
  ask:{t:e=>e.label,f:e=>[['title',e.hint||'Name','text']],ok:f=>f.any||f.title.trim(),save:e=>{const f=e.done,t=e.f.title.trim();setTimeout(()=>f(t))}}
 };
 function openForm(n,id){const F=FORMS[n],c=conf();let f={title:'',qty:'',note:'',cat:''};
@@ -274,7 +275,7 @@ const from=()=>{const v=location.hash.slice(1).split('/')[0];return VIEWS[v]?v:'
 const go=v=>{if(from()===v&&view===v&&location.hash.slice(1)===v){draw();scrollTo(0,0)}else location.hash=v};
 const enter=()=>{view=from();if(loaded)view==='notes'?N.enter():N.exit()};
 addEventListener('hashchange',()=>{enter();if($('sheet').open&&!ed?.dirty)shut();draw();scrollTo(0,0)});
-const N=self.DaybookNotes({$,esc,ic,uid,write,all,one,say,files,put,ask,key,today,plus,go,saveFile});
+const N=self.DaybookNotes({form:(g,f,done)=>start({g,f,done},f.title?'':'f-title'),$,esc,ic,uid,write,all,one,say,files,put,ask,key,today,plus,go,saveFile});
 async function boot(){view=from();draw();try{await load();loaded=true}catch{bad=true}enter();draw();remind();setInterval(remind,20000);if(loaded)setTimeout(()=>N.sweep().catch(()=>{}),5000)}
 boot();
 if('serviceWorker' in navigator){

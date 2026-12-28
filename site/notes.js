@@ -224,19 +224,30 @@ async function samples(f){const C=self.AudioContext||self.webkitAudioContext,c=n
 async function transcribe(id){if(jobs.has(id)||!cur)return;const note=cur;jobs.set(id,{note,text:''});jobText(id,'Preparing');
   const fail=t=>{jobText(id,'');jobs.delete(id);say(t)};let pcm;
   try{pcm=await samples(await files.get('audio/'+id))}catch{return fail('This recording could not be read')}
-  speech(pcm,{small:phone,progress:p=>jobText(id,`Downloading speech model, ${p}%`),working:()=>jobText(id,'Writing out the recording')}).then(t=>{jobText(id,'');jobs.delete(id);if(t)insert(note,[{type:'paragraph',content:[{type:'text',text:t}]}],id);else say('No speech was found')},()=>fail('Transcription failed. Check your connection and free space, then try again.'))}
+  speech(pcm,{small:phone,words:'',progress:p=>jobText(id,`Downloading speech model, ${p}%`),working:()=>jobText(id,'Writing out the recording')}).then(t=>{jobText(id,'');jobs.delete(id);if(t)insert(note,[{type:'paragraph',content:[{type:'text',text:t}]}],id);else say('No speech was found')},()=>fail('Transcription failed. Check your connection and free space, then try again.'))}
 const phone=/iPhone|Android/.test(navigator.userAgent),asks=new Map();
-function speech(samples,{small,progress,working}={}){return new Promise((ok,no)=>{const id=uid();asks.set(id,{ok,no,progress,working});
+function speech(samples,{small,progress,working,words=''}={}){return new Promise((ok,no)=>{const id=uid();asks.set(id,{ok,no,progress,working});
   if(!worker){worker=new Worker('voice/voice.js',{type:'module'});worker.onerror=()=>{worker=null;const l=[...asks.values()];asks.clear();l.forEach(a=>a.no(Error('worker')))};
     worker.onmessage=({data:d})=>{const a=asks.get(d.id);if(!a)return;if(d.total)a.progress?.(Math.round(d.loaded/d.total*100));else if(d.working)a.working?.();else{asks.delete(d.id);if(d.error!==undefined)a.no(Error(d.error));else{pref('voice-'+(small?'s':'b'),true);a.ok(d.text)}}}}
-  worker.postMessage({id,samples,small},[samples.buffer])})}
+  worker.postMessage({id,samples,small,words},[samples.buffer])})}
 
 // ---- dictation
 let dict=null,placed=false; // placed: you have put the cursor somewhere in this note
-const touch_=navigator.maxTouchPoints>1&&matchMedia('(pointer: coarse)').matches,engines=self.DaybookDictate({speech,small:touch_});
+const touch_=navigator.maxTouchPoints>1&&matchMedia('(pointer: coarse)').matches,engines=self.DaybookDictate({speech,small:false,words:()=>words().length?'Names: '+words().map(x=>x.w).join(', ')+'.':'',lang:()=>pref('accent')||''});
+// ---- your words: names the recogniser should know, and what it tends to hear instead
+const words=()=>one('meta','words')?.list||[],keepWords=list=>write('up','meta/words',{list});
+const rx=t=>t.replace(/[.*+?^${}()|[\]\\]/g,'\\$&'),letters=t=>t.toLowerCase().normalize('NFD').replace(/[^\p{L}\p{N}]/gu,'');
+const bones=t=>letters(t).replace(/ph/g,'f').replace(/(?:ck|[cq])/g,'k').replace(/j/g,'g').replace(/d/g,'t').replace(/b/g,'p').replace(/v/g,'f').replace(/z/g,'s').replace(/[aeiouyhw]/g,'').replace(/(.)\1+/g,'$1');
+const like=(a,b)=>{let p=[...Array(b.length+1).keys()];for(let i=1;i<=a.length;i++){const q=[i];for(let j=1;j<=b.length;j++)q[j]=Math.min(p[j]+1,q[j-1]+1,p[j-1]+(a[i-1]!==b[j-1]));p=q}return 1-p[b.length]/Math.max(a.length,b.length)};
+function fixWords(t){for(const{w,h}of words()){
+    for(const x of(h||'').split(',').map(x=>x.trim()).filter(Boolean))t=t.replace(new RegExp('(?<![\\p{L}\\p{N}])'+rx(x).replace(/['’]/g,"['’]?")+"(['’]?s)?(?![\\p{L}\\p{N}])",'giu'),(m,s)=>w+(s?"'s":''));
+    const n=w.split(/\s+/).length,a=letters(w),b=bones(w);if(a.length<4)continue;
+    for(const k of[n+1,n])t=t.replace(new RegExp(`(?<![\\p{L}\\p{N}'’])[\\p{L}\\p{N}]+(?:[ -][\\p{L}\\p{N}]+){${k-1}}(?=['’]|[^\\p{L}\\p{N}]|$)`,'gu'),m=>{const c=letters(m);if(c===a)return w;const v=like(a,c);if(c.endsWith('s')&&!a.endsWith('s')&&c.length>a.length){const d=c.slice(0,-1),u=like(a,d);if(bones(d)===b&&u>=.66)return w+"'s"}if(bones(m)===b&&v>=.66||v>=.85)return w;return m})}
+  return t}
+const wordForm=(x,title,h)=>app.form('word',{title:title||'',heard:h||''},(t,g)=>{const l=words().filter(y=>y!==x&&y.w.toLowerCase()!==t.toLowerCase()),o=words().find(y=>y.w.toLowerCase()===t.toLowerCase());keepWords([...l,{w:t,h:[...new Set([...(x?'':o?.h||'').split(','),...g.split(',')].map(s=>s.trim()).filter(Boolean))].join(', ')}]);if(!x&&g&&editor&&!editor.state.selection.empty&&letters(editor.state.doc.textBetween(editor.state.selection.from,editor.state.selection.to,' '))===letters(g))chain().insertContent(t).run();say(`Daybook will listen for ${t}`)});
 const gap=st=>{const{$to}=st.selection,b=$to.parent.isTextblock?$to.parent.textBetween(0,$to.parentOffset,'\n','\n'):'';return b&&!/[\s(“"'‘]$/.test(b)};
 const CUES=[[/\s*[,.]?\s*\bnew paragraph\b[,.]?\s*/gi,'\n\n'],[/\s*[,.]?\s*\b(?:new line|newline|next line)\b[,.]?\s*/gi,'\n']],MARKS=[[/\s*\bfull stop\b\.?/gi,'.'],[/\s*\bcomma\b,?/gi,','],[/\s*\bquestion mark\b\??/gi,'?'],[/\s*\bexclamation (?:mark|point)\b!?/gi,'!']];
-const cues=t=>{for(const[a,b]of[...MARKS,...CUES])t=t.replace(a,b);return t.replace(/[^\S\n]+/g,' ').replace(/^ +| +$/g,'')};
+const cues=t=>{t=fixWords(t);for(const[a,b]of[...MARKS,...CUES])t=t.replace(a,b);return t.replace(/[^\S\n]+/g,' ').replace(/^ +| +$/g,'')};
 function typeText(raw){const t=cues(raw);if(!t)return;
   if(dict.note!==cur||!editor){const l=t.split(/\n+/).filter(Boolean).map(x=>({type:'paragraph',content:[{type:'text',text:x}]}));if(l.length)insert(dict.note,l);return}
   if(!editor.state.selection.$to.parent.isTextblock)editor.commands.insertContentAt(blockEnd(),{type:'paragraph'});
@@ -256,8 +267,16 @@ function dictate(kind){if(dict||rec||!editor?.isEditable)return;const make=engin
     fail:mine(c=>{over();if(c==='not-allowed')say(MIC.NotAllowedError);else if(c==='audio-capture')say(MIC.NotFoundError);else if(c==='service'&&engines.device){say('Live dictation is not available here right now');choose()}else say('Dictation could not start. Check your connection and free space, then try again.')})});
   recBar();tools()}
 // Asked once, because the two methods treat your voice differently
-function choose(){const at=document.querySelector('#ntools [data-x=dictate]')||$('ntools'),size=touch_?'60':'95',L=engines.live&&`<button class="mi" data-x="dictgo" data-v="live"><span><b>Live</b><small>Words appear as you speak. Your voice is sent to ${engines.maker} to be turned into text, and it needs internet.${touch_&&/Mac|iP/.test(navigator.platform)?' Unreliable on some recent iPhone and iPad versions.':''}</small></span></button>`,V=engines.device&&`<button class="mi" data-x="dictgo" data-v="device"><span><b>On this device</b><small>Private. Text appears after each pause.${pref('voice-'+(touch_?'s':'b'))?'':` Downloads about ${size} MB the first time, so use Wi-Fi.`}</small></span></button>`;
-  if(!L&&!V)return say('This browser cannot take dictation');if($('npop').dataset.k==='dictate')pop();pop('dictate',`<p class="nhint" style="border:0">How should Daybook hear you?</p>`+(touch_?[V,L]:[L,V]).filter(Boolean).join(''),at)}
+// The device's own dictation types into the note like any keyboard, and already knows your contacts' names
+const useKeys=()=>{pref('dictate','keys');dict?.run.now();if(!placed){editor.commands.setTextSelection(editor.state.doc.content.size);placed=true}focus();say('Tap the microphone on the keyboard',()=>choose(),'Options')};
+const ACCENTS=[['','Same as this device'],['en-GB','British'],['en-US','American'],['en-NG','Nigerian'],['en-GH','Ghanaian'],['en-KE','Kenyan'],['en-ZA','South African'],['en-IN','Indian'],['en-IE','Irish'],['en-AU','Australian']];
+const apple=/iP(hone|ad)/.test(navigator.userAgent)||(navigator.platform==='MacIntel'&&navigator.maxTouchPoints>1);
+function choose(){const at=document.querySelector('#ntools [data-x=dictate]')||$('ntools'),now=dict?.kind||pref('dictate'),opt=(v,t,d)=>`<button class="mi" data-x="dictgo" data-v="${v}"><span><b>${t}</b><small>${d}</small></span>${now===v?ic('ok'):''}</button>`;
+  const K=touch_&&opt('keys',apple?'Apple keyboard':'Keyboard microphone',`Most accurate on a ${phone?'phone':'tablet'}. Tap the microphone on the on-screen keyboard and speak.`),
+    L=engines.live&&opt('live','Live',`Words appear as you speak. Your voice is sent to ${engines.maker}, and it needs internet.${apple?' Unreliable on some recent iPhone and iPad versions.':''}`),
+    V=engines.device&&opt('device','On this device',`Private. Text appears after each pause.${pref('voice-b')?'':' Downloads about 95 MB the first time, so use Wi-Fi.'}`);
+  if(!K&&!L&&!V)return say('This browser cannot take dictation');if($('npop').dataset.k==='dictate')pop();
+  pop('dictate',`<p class="nhint" style="border:0">How should Daybook hear you?</p>`+(touch_?[K,V,L]:[L,V]).filter(Boolean).join('')+'<hr>'+menu([['words','Names and words'+(words().length?`  ${words().length}`:'')],L&&['accents','Accent for Live: '+(ACCENTS.find(a=>a[0]===(pref('accent')||''))||ACCENTS[0])[1]]]),at)}
 
 // ---- actions
 // The editor's own focus command waits a frame, which can lose fast typing
@@ -284,13 +303,16 @@ const X={
  sketchmenu:b=>{picked=target(b);pop('sk'+picked.node.attrs.id,menu([['sketchimg','Save as image'],picked.ink.length&&editor.isEditable&&['sketchclear','Clear drawing'],editor.isEditable&&['remove','Delete drawing',{red:1}]]),b)},
  sketchclear:()=>{pop();picked.commit({del:picked.ink.slice()});const v=picked;say('Drawing cleared',()=>v.back())},remove:()=>{pop();drop(picked.getPos)},
  sketchimg:()=>{const v=picked;pop();const c=document.createElement('canvas'),x=c.getContext('2d');c.width=W*2;c.height=v.node.attrs.h*2;x.fillStyle=dark()?'#1c1c1e':'#fff';x.fillRect(0,0,c.width,c.height);x.scale(2,2);for(const s of[...v.ink].sort((a,b)=>(a.t==='h'?0:1)-(b.t==='h'?0:1)))paint(x,s);c.toBlob(f=>f?app.saveFile('drawing.png','image/png',f):say('The image could not be saved'))},
- dictate:()=>{if(dict)return endDictation();const k=pref('dictate');engines[k]?dictate(k):choose()},dictgo:b=>{const k=b.dataset.v;pop();if(dict){const o=dict;o.run.now();const t=Date.now(),go=()=>dict?Date.now()-t<8000&&setTimeout(go,60):dictate(k);go()}else dictate(k)},dictstop:()=>endDictation(),dictopts:()=>choose(),dictswitch:()=>choose(),
+ dictate:()=>{if(dict)return endDictation();const k=pref('dictate');k==='keys'?useKeys():engines[k]&&pref('dictate-v')===2?dictate(k):choose()},
+ words:()=>{if(dict)endDictation();put('npop','<p class="nhint" style="border:0">Add names and words Daybook gets wrong. It will listen for them.</p>'+menu([...words().map((x,i)=>['word',x.w+(x.h?`  (hears “${x.h}”)`:''),{v:i}]),['wordadd','Add a name or word']]));place()},word:b=>{const v=b.dataset.v;put('npop',menu([['wordedit','Edit',{v}],['worddel','Remove',{v,red:1}]]));place()},wordedit:b=>{const x=words()[+b.dataset.v];pop();wordForm(x,x.w,x.h)},worddel:b=>{const l=words();pop();keepWords(l.filter((x,i)=>i!==+b.dataset.v));say('Removed',()=>keepWords(l))},wordadd:()=>{pop();wordForm()},
+ fixword:()=>{const{from,to}=editor.state.selection,t=editor.state.doc.textBetween(from,to,' ').trim();pop();wordForm(null,'',t.split(/\s+/).length<=6?t.replace(/['’]s$/,''):'')},accents:()=>{put('npop',menu(ACCENTS.map(([v,t])=>['accent',t,{v,on:(pref('accent')||'')===v}])));place()},accent:b=>{pref('accent',b.dataset.v);pop();choose()},
+ dictgo:b=>{const k=b.dataset.v;pop();pref('dictate-v',2);if(k==='keys')return useKeys();if(dict){const o=dict;o.run.now();const t=Date.now(),go=()=>dict?Date.now()-t<8000&&setTimeout(go,60):dictate(k);go()}else dictate(k)},dictstop:()=>endDictation(),dictopts:()=>choose(),dictswitch:()=>choose(),
  rec:()=>record(),recpause:pauseRec,recstop:()=>stop(),recbin:()=>{stop(true);say('Recording discarded')},
  voicemenu:b=>{picked=target(b);const id=picked.node.attrs.id;pop('vo'+id,menu([editor.isEditable&&!jobs.has(id)&&['transcribe','Transcribe to text'],editor.isEditable&&['rename','Rename'],['voicesave','Save audio file'],editor.isEditable&&['remove','Delete recording',{red:1}]]),b)},
  transcribe:b=>{const id=picked.node.attrs.id;if(pref('voice-'+(phone?'s':'b'))){pop();return transcribe(id)}put('npop',`<div class="ask"><b>Transcribe on this device</b><p>The first time, Daybook downloads a free speech model from Hugging Face. It is ${phone?'about 60':'about 95'} MB, so use Wi-Fi. Your recording is never uploaded.</p><button class="btn" data-x="transcribego">Download and transcribe</button></div>`);place()},transcribego:()=>{pop();transcribe(picked.node.attrs.id)},
  rename:()=>{const v=picked;pop();ask('Rename recording',v.node.attrs.name,'Name',t=>t&&setAttrs(v.getPos,{name:t}))},
  voicesave:async()=>{const v=picked;pop();const f=await files.get('audio/'+v.node.attrs.id).catch(()=>null);f?app.saveFile('recording.'+(f.type.includes('mp4')?'m4a':'webm'),f.type,f.buf):say('This recording could not be read')},
- more:b=>{const n=get(cur)||{};save();pop('more',n.trash?menu([['recover','Recover note'],['purge','Delete for good',{red:1}]]):menu([['pin',n.pin?'Unpin':'Pin to top'],['move','Move to folder'],['copy','Copy text'],navigator.share&&['share','Share text'],['trash','Delete note',{red:1}]])+`<p class="nhint">${(editor.getText().match(/\S+/g)||[]).length} words</p>`,b)},
+ more:b=>{const n=get(cur)||{};save();pop('more',n.trash?menu([['recover','Recover note'],['purge','Delete for good',{red:1}]]):menu([['pin',n.pin?'Unpin':'Pin to top'],['move','Move to folder'],['fixword','Fix a dictated word'],['copy','Copy text'],navigator.share&&['share','Share text'],['trash','Delete note',{red:1}]])+`<p class="nhint">${(editor.getText().match(/\S+/g)||[]).length} words</p>`,b)},
  pin:()=>{pop();keepNew(cur);write('up','notes/'+cur,{pin:!get(cur).pin})},
  move:()=>{put('npop',menu([['moveto','No folder',{v:'',on:!get(cur)?.folder}],...conf().folders.map(f=>['moveto',f,{v:f,on:get(cur)?.folder===f}]),['movenew','New folder']]));place()},moveto:b=>{pop();keepNew(cur);write('up','notes/'+cur,{folder:b.dataset.v})},movenew:()=>{pop();const id=cur;newFolder(f=>{keepNew(id);write('up','notes/'+id,{folder:f})})},
  copy:()=>{pop();navigator.clipboard?.writeText(($('ntitle').value+'\n'+editor.getText({blockSeparator:'\n'})).trim()).then(()=>say('Text copied'),()=>say('The text could not be copied'))},share:()=>{pop();navigator.share({title:$('ntitle').value,text:editor.getText({blockSeparator:'\n'})}).catch(()=>{})},
@@ -318,7 +340,7 @@ document.addEventListener('keydown',e=>{if(!on||!editor)return;if(e.key==='Escap
 document.addEventListener('visibilitychange',()=>{if(document.hidden){endDictation(true);save()}else if(rec?.m&&rec.m.state==='inactive')stop()});addEventListener('pagehide',save);
 addEventListener('resize',()=>{if(on){layout();place();if(wide()&&!cur&&!isNew)route()}});
 return{
- save,
+ save,fix:fixWords,
  enter(){on=true;route()},exit(){if(on){leave();on=false;layout()}},create,sweep,recording:()=>!!rec||!!dict,
  // called after any change to the store, including one made in another tab
  draw(){if(!on)return this.enter();list();const n=cur&&get(cur);if(cur&&!isNew&&!n&&editor&&!dirty)return close();if(n&&!dirty&&n.up>stamp&&editor&&!pen.active){stamp=n.up;$('ntitle').value=n.title||'';grow();try{editor.commands.setContent(n.doc||fromText(n.body),{emitUpdate:false})}catch{}}}

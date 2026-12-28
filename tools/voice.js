@@ -8,7 +8,17 @@ env.backends.onnx.wasm.numThreads = 1; // threads need headers that GitHub Pages
 let ready, model;
 let line = Promise.resolve();
 self.onmessage = ({ data }) => { line = line.then(() => job(data)); }; // one at a time, in order
-async function job({ id, samples, small }) {
+// Whisper leans towards words it has just seen, so your names are given to it as the preceding text
+async function withWords({ model, processor, tokenizer }, samples, words) {
+  const one = (t) => { const l = tokenizer.encode(t, { add_special_tokens: false }); if (l.length !== 1) throw Error('token ' + t); return Number(l[0]); };
+  const prompt = tokenizer.encode(' ' + words, { add_special_tokens: false }).map(Number).slice(0, 180);
+  const start = [one('<|startofprev|>'), ...prompt, one('<|startoftranscript|>'), one('<|en|>'), one('<|transcribe|>'), one('<|notimestamps|>')];
+  const { input_features } = await processor(samples);
+  const out = await model.generate({ inputs: input_features, decoder_input_ids: start, max_new_tokens: 220 });
+  const ids = out[0].tolist().map(Number).slice(start.length);
+  return tokenizer.decode(ids, { skip_special_tokens: true }).trim();
+}
+async function job({ id, samples, small, words }) {
   const name = small ? 'onnx-community/whisper-tiny' : 'onnx-community/whisper-base';
   try {
     if (model !== name) {
@@ -25,6 +35,7 @@ async function job({ id, samples, small }) {
     const run = await ready;
     if (samples.length <= 1600) return self.postMessage({ id, text: '' }); // only asked to load
     self.postMessage({ id, working: true });
+    if (words && samples.length < 28 * 16000) return self.postMessage({ id, text: await withWords(run, samples, words) });
     const out = await run(samples, { chunk_length_s: 30, stride_length_s: 5, language: 'en', task: 'transcribe' });
     self.postMessage({ id, text: (out.text || '').trim() });
   } catch (e) {
