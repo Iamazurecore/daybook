@@ -1,6 +1,8 @@
 // Offline shell. The deploy workflow replaces __VERSION__, which makes each release a new cache.
 const CACHE = 'daybook-__VERSION__';
-const SHELL = ['./', 'index.html', 'app.js', 'manifest.webmanifest', 'icons/bell-192.png', 'icons/bell-apple-180.png', 'icons/bell-48.png', 'fonts/inter-latin-opsz-normal.woff2', 'fonts/inter-latin-ext-opsz-normal.woff2'];
+const VOICE = 'daybook-voice'; // the speech model, kept across releases
+const SHELL = ['./', 'index.html', 'app.js', 'notes.js', 'manifest.webmanifest', 'icons/bell-192.png', 'icons/bell-apple-180.png', 'icons/bell-48.png', 'fonts/inter-latin-opsz-normal.woff2', 'fonts/inter-latin-ext-opsz-normal.woff2', 'vendor/editor.js', 'vendor/fonts.css',
+  ...['lora', 'source-serif-4', 'nunito-sans', 'jetbrains-mono', 'atkinson-hyperlegible-next'].flatMap((f) => ['latin', 'latin-ext'].flatMap((s) => ['normal', 'italic'].map((i) => `vendor/${f}-${s}-wght-${i}.woff2`)))];
 
 self.addEventListener('install', (e) => {
   // 'reload' skips the browser's HTTP cache, so a release never mixes old and new files.
@@ -10,7 +12,7 @@ self.addEventListener('install', (e) => {
 self.addEventListener('activate', (e) => {
   // Other sites on the same github.io address share this storage: delete only our own caches.
   e.waitUntil(caches.keys()
-    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('daybook-') && k !== CACHE).map((k) => caches.delete(k))))
+    .then((keys) => Promise.all(keys.filter((k) => k.startsWith('daybook-') && k !== CACHE && k !== VOICE).map((k) => caches.delete(k))))
     .then(() => self.clients.claim()));
 });
 
@@ -19,6 +21,10 @@ self.addEventListener('message', (e) => { if (e.data === 'update') self.skipWait
 self.addEventListener('fetch', (e) => {
   const url = new URL(e.request.url);
   if (e.request.method !== 'GET' || !url.href.startsWith(self.registration.scope)) return;
+  if (url.pathname.includes('/voice/voice.js')) { // newest version online, last one used offline
+    e.respondWith(fetch(e.request).then(async (r) => { if (r.ok) await (await caches.open(VOICE)).put(e.request, r.clone()); return r; }, async () => (await caches.match(e.request)) || Response.error()));
+    return;
+  }
   const home = url.origin + url.pathname === self.registration.scope || url.pathname.endsWith('/index.html');
   e.respondWith((async () => {
     const cache = await caches.open(CACHE);

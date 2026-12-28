@@ -1,0 +1,26 @@
+{
+  "name": "daybook",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node tools/build.mjs"
+  },
+  "devDependencies": {
+    "@fontsource-variable/atkinson-hyperlegible-next": "6.0.0",
+    "@fontsource-variable/jetbrains-mono": "6.0.1",
+    "@fontsource-variable/lora": "6.0.1",
+    "@fontsource-variable/nunito-sans": "6.0.1",
+    "@fontsource-variable/source-serif-4": "6.0.1",
+    "@huggingface/transformers": "4.3.1",
+    "@tiptap/core": "3.35.3",
+    "@tiptap/extension-highlight": "3.35.3",
+    "@tiptap/extension-list": "3.35.3",
+    "@tiptap/extension-text-align": "3.35.3",
+    "@tiptap/extension-text-style": "3.35.3",
+    "@tiptap/extensions": "3.35.3",
+    "@tiptap/pm": "3.35.3",
+    "@tiptap/starter-kit": "3.35.3",
+    "esbuild": "0.28.2",
+    "perfect-freehand": "1.2.3"
+  }
+}
